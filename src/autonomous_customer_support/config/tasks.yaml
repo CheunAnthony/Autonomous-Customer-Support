@@ -1,0 +1,147 @@
+classify_intent:
+  description: >
+    Analyze the customer message and classify intent into one of:
+    - billing
+    - technical_support
+    - cancellation
+    - retention
+    - general
+
+    Return JSON ONLY in this format:
+    {
+      "intent": "<intent>",
+      "confidence": <0.0-1.0>,
+      "reasoning": "<short explanation>"
+    }
+
+  expected_output: >
+    Structured JSON with intent and confidence score.
+  agent: triage_agent
+
+triage_task:
+  description: >
+    Analyze the customer request and classify the intent into one category:
+    - billing
+    - technical_support
+    - product_plans
+    - cancellation
+    - fraud_or_security
+    - unknown
+
+    
+    Return intent + confidence score between 0 and 1.
+  expected_output: "intent, confidence, reasoning"
+
+crm_lookup_task:
+  description: >
+    Retrieve customer profile and service history from CRM using account_id.
+    Include: plan type, active services, recent tickets, and account status.
+  expected_output: "customer context object"
+
+kb_search_task:
+  description: >
+    Search Bell internal knowledge base for relevant FAQ and troubleshooting docs.
+    Return top sources with summaries.
+  expected_output: "list of sources and snippets"
+
+
+billing_resolution_task:
+  description: >
+    Using the provided knowledge base context (kb_context),
+    generate a professional response to the customer's billing issue.
+
+    Requirements:
+    - Only use information found in kb_context.
+    - If insufficient information, say:
+      "Additional verification required."
+    - Be concise and professional.
+    - Do NOT hallucinate policy.
+
+  expected_output: >
+    Clear billing resolution response grounded in KB context.
+  agent: billing_specialist
+
+
+tech_resolution_task:
+  description: >
+    Using kb_context, provide step-by-step troubleshooting guidance.
+
+    Requirements:
+    - Only use instructions found in kb_context.
+    - If instructions are incomplete, request clarification.
+    - Number troubleshooting steps.
+    - Avoid assumptions.
+
+  expected_output: >
+    Structured troubleshooting instructions grounded in KB context.
+  agent: technical_specialist
+
+
+retention_task:
+  description: >
+    Address customer dissatisfaction or cancellation intent.
+
+    Requirements:
+    - Use kb_context for offers/policies.
+    - Show empathy.
+    - Offer alternatives when available.
+    - Avoid offering unauthorized discounts.
+
+  expected_output: >
+    Empathetic retention-focused response.
+  agent: retention_specialist
+
+
+
+product_resolution_task:
+  description: >
+    Answer questions about plans, upgrades, bundles, pricing, and promotions.
+    Provide recommended option based on customer profile.
+  expected_output: "product answer + confidence"
+
+
+compliance_validation_task:
+  description: >
+    Review the draft response for:
+    - Hallucinations
+    - Policy violations
+    - Unverified promises
+    - Missing KB grounding
+    - Validate response for PIPEDA compliance.
+    - Mask personal data, remove unsafe info, and verify consent requirements.
+
+    If compliant, return:
+    {
+      "status": "approved",
+      "final_response": "<response>"
+    }
+
+    If not compliant, return:
+    {
+      "status": "ESCALATE",
+      "reason": "<reason>"
+    }
+
+  expected_output: >
+    JSON with compliance status and final response or escalation flag.
+  agent: compliance_agent
+
+
+
+escalation_task:
+  description: >
+    Decide if escalation is required. Escalate if:
+    - confidence < threshold
+    - fraud suspected
+    - customer demands supervisor
+    - account dispute unresolved
+    - compliance uncertain
+
+    Create ticket if escalation required.
+  expected_output: "escalation decision + ticket id if created"
+
+final_response_task:
+  description: >
+    Provide the final user-facing answer. Must be helpful, clear, and professional.
+    Must include next steps. Must include escalation confirmation if escalated.
+  expected_output: "final support response JSON"
